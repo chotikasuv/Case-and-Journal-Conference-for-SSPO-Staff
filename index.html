@@ -556,10 +556,10 @@ header.cal{display:block;position:relative;container-type:inline-size;--p:0;padd
         </div>
         <div class="status" id="svStatus"><span class="dot"></span><span id="svText">Open · closes Mon 7 Dec, 12:00 PM</span></div>
         <div class="tally">
-          <div class="yes"><b>–</b><small>attending</small></div>
-          <div class="no"><b>–</b><small>can't attend</small></div>
+          <div class="yes"><b id="svYes">–</b><small>attending</small></div>
+          <div class="no"><b id="svNo">–</b><small>can't attend</small></div>
         </div>
-        <p class="note" style="margin:0">Counts will be posted once responses come in. Open the sheet and tick Attend or Not attend next to your name.</p>
+        <p class="note" style="margin:0" id="svNote">Counts will be posted once responses come in. Open the sheet and tick Attend or Not attend next to your name.</p>
         <a class="btn" href="https://docs.google.com/spreadsheets/d/1Y2iYK1NMFWQBekZNMlczBGy7vn7Mj3wiJfVKtOGD6n8/edit?gid=280551052#gid=280551052" target="_blank" rel="noopener">Open survey sheet ↗</a>
       </div>
     </div>
@@ -781,6 +781,44 @@ header.cal{display:block;position:relative;container-type:inline-size;--p:0;padd
     }
   }
   tick(); setInterval(tick,30000);
+})();
+</script>
+
+<script>
+/* Live survey counts: reads the "Survey Attendance" tab (link-shared sheet) as CSV.
+   Columns: C = Attend, D = Snack, E = Not attend. Data starts on sheet row 3. */
+(function(){
+  var URL='https://docs.google.com/spreadsheets/d/1Y2iYK1NMFWQBekZNMlczBGy7vn7Mj3wiJfVKtOGD6n8/gviz/tq?tqx=out:csv&gid=280551052&headers=0';
+  var yes=document.getElementById('svYes'), no=document.getElementById('svNo'), note=document.getElementById('svNote');
+  if(!yes||!no) return;
+  function parse(s){var rows=[],row=[],c='',q=false;
+    for(var i=0;i<s.length;i++){var ch=s[i];
+      if(q){ if(ch=='"'){ if(s[i+1]=='"'){c+='"';i++;} else q=false; } else c+=ch; }
+      else if(ch=='"') q=true;
+      else if(ch==','){row.push(c);c='';}
+      else if(ch=='\n'){row.push(c);rows.push(row);row=[];c='';}
+      else if(ch!='\r') c+=ch;}
+    if(c||row.length){row.push(c);rows.push(row);}
+    return rows;}
+  function load(){
+    fetch(URL+'&_='+Date.now(),{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error(r.status); return r.text();
+    }).then(function(t){
+      var a=0,n=0;
+      parse(t).slice(2).forEach(function(r){
+        if(!(r[1]||'').trim()) return;
+        if((r[2]||'').toUpperCase()==='TRUE') a++;
+        if((r[4]||'').toUpperCase()==='TRUE') n++;
+      });
+      yes.textContent=a; no.textContent=n;
+      var d=new Date();
+      note.textContent='Live from the survey sheet · updated '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'. Open the sheet and tick Attend or Not attend next to your name.';
+    }).catch(function(){
+      /* keep whatever is shown; counts will retry on the next refresh */
+    });
+  }
+  load(); setInterval(load,60000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) load(); });
 })();
 </script>
 
